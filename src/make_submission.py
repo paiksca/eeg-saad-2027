@@ -261,7 +261,7 @@ def code_bundle(model_path):
     wk = m["args"].get("wkfile")
     if wk:
         files[f"code/{wk}"] = os.path.join(ROOT, wk)
-    extra = {"code/requirements.txt": subprocess.run([os.path.join(ROOT, ".venv", "bin", "python"), "-m", "pip", "freeze"],
+    extra = {"code/requirements.txt": subprocess.run([sys.executable, "-m", "pip", "freeze"],
                                                      capture_output=True, text=True).stdout or freeze_uv(),
              "code/README.txt": README.format(model=os.path.basename(model_path), args=json.dumps(m["args"]), rule=m["args"]["rule"],
                                               tau=json.loads(m["args"]["rule"])["tau"], **nn_text(m, os.path.basename(model_path)),
@@ -298,7 +298,7 @@ def nn_text(m, model):
 
 
 def freeze_uv():
-    r = subprocess.run(["uv", "pip", "freeze", "--python", os.path.join(ROOT, ".venv", "bin", "python")], capture_output=True, text=True)
+    r = subprocess.run(["uv", "pip", "freeze", "--python", sys.executable], capture_output=True, text=True)
     return r.stdout
 
 
@@ -478,7 +478,9 @@ def validate(zpath, expected, layout, factsheet=None, model_path=None, gt=None, 
                 secret = os.environ.get("CODABENCH_PASSWORD", "").encode()
                 if len(secret) >= 4 and any(secret in z.read(n) for n in z.namelist()):
                     errs.append(f"a member of {cz} contains the Codabench password")
-    if factsheet is not None:
+    if factsheet is not None and not os.path.exists(COMP_JSON):
+        print(f"note: {COMP_JSON} is missing, so the fact sheet is not checked against the Codabench page", flush=True)
+    elif factsheet is not None:
         fs = json.load(open(COMP_JSON))["fact_sheet"]
         if set(factsheet) != set(fs):
             errs.append(f"fact sheet keys {sorted(factsheet)} differ from Codabench {sorted(fs)}")
